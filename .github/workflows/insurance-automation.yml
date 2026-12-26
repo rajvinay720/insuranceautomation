@@ -1,0 +1,95 @@
+name: Insurance automation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cucumber:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MONGO_PORT: "27017"
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    steps:
+      - name: Validate sibling repository configuration
+        env:
+          UI_REPOSITORY: ${{ vars.INSURANCE_UI_REPOSITORY }}
+          API_REPOSITORY: ${{ vars.INSURANCE_API_REPOSITORY }}
+        run: |
+          test -n "$UI_REPOSITORY" || { echo "Set INSURANCE_UI_REPOSITORY to owner/repo"; exit 1; }
+          test -n "$API_REPOSITORY" || { echo "Set INSURANCE_API_REPOSITORY to owner/repo"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          path: insurance-automation
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.INSURANCE_UI_REPOSITORY }}
+          ref: ${{ vars.INSURANCE_UI_REF || 'main' }}
+          token: ${{ secrets.INSURANCE_READ_TOKEN || github.token }}
+          path: insurance-ui
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.INSURANCE_API_REPOSITORY }}
+          ref: ${{ vars.INSURANCE_API_REF || 'main' }}
+          token: ${{ secrets.INSURANCE_READ_TOKEN || github.token }}
+          path: insurance-api
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix insurance-api
+          npm ci --prefix insurance-ui
+          npm ci --prefix insurance-automation
+
+      - name: Wait for MongoDB
+        run: |
+          for attempt in {1..30}; do
+            if timeout 1 bash -c '</dev/tcp/127.0.0.1/27017'; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+
+      - name: Type check
+        working-directory: insurance-automation
+        run: npm run typecheck
+
+      - name: Install Chromium
+        working-directory: insurance-automation
+        run: npx playwright install --with-deps chromium
+
+      - name: Run PR smoke scenarios
+        if: github.event_name == 'pull_request'
+        working-directory: insurance-automation
+        run: npm run test:smoke
+
+      - name: Run regression suite
+        if: github.event_name != 'pull_request'
+        working-directory: insurance-automation
+        run: npm run test:regression
+
+      - name: Upload reports and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cucumber-results
+          path: insurance-automation/reports/
+          if-no-files-found: warn

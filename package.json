@@ -1,0 +1,26 @@
+{
+  "name": "insurance-automation",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/run.cjs default",
+    "test:smoke": "node scripts/run.cjs smoke",
+    "test:regression": "node scripts/run.cjs regression",
+    "test:api": "node scripts/run.cjs api",
+    "test:ui": "node scripts/run.cjs ui",
+    "watch:ui": "node scripts/run.cjs ui --headed --tags @operations",
+    "practice": "node scripts/run.cjs daily",
+    "practice:api": "node scripts/run.cjs daily-api",
+    "typecheck": "tsc --noEmit",
+    "report:coverage": "node scripts/interview-coverage.cjs",
+    "test:agent": "node scripts/run.cjs agent"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "13.3.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "playwright": "1.65.1",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

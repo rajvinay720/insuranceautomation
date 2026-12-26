@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+playwright-report/
+test-results/
+
+reports/
+config/machine.local.properties
+*.log
+.env
+.env.*
